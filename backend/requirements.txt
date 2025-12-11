@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+sqlglot
+duckdb
+pydantic

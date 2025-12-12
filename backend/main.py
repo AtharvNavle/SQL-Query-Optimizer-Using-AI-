@@ -62,6 +62,7 @@ def execute_query(request: optimizer.QueryRequest):
          
         try:
              res = con.execute(request.query).fetchall()
+             cols = [desc[0] for desc in con.description]
         finally:
              # Ensure we re-enable if we disabled them
              if request.disable_optimizations:
@@ -72,7 +73,11 @@ def execute_query(request: optimizer.QueryRequest):
         end_time = time.time()
         duration_ms = (end_time - start_time) * 1000
 
-        return {"result": res, "execution_time_ms": round(duration_ms, 2)}
+        return {
+             "columns": cols,
+             "rows": res,
+             "execution_time_ms": round(duration_ms, 2)
+        }
     except Exception as e:
         return {"error": str(e)}
 

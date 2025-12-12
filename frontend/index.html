@@ -181,6 +181,41 @@ LIMIT 10</textarea>
                 </div>
             </div>
         </div>
+
+        <!-- NEW: Data Preview Section -->
+        <div class="glass rounded-xl p-6 border border-gray-700">
+            <h2 class="text-xl font-semibold text-white mb-4 flex items-center gap-2">
+                <span>📊 Query Results Preview</span>
+                <span class="text-xs font-normal text-gray-400 border border-gray-600 rounded px-2 py-0.5">Top 50
+                    Rows</span>
+            </h2>
+            <div class="overflow-x-auto rounded-lg border border-gray-700">
+                <table id="resultsTable" class="w-full text-sm text-left text-gray-300">
+                    <thead id="resultsHead"
+                        class="text-xs text-gray-400 uppercase bg-gray-800 border-b border-gray-700">
+                        <tr>
+                            <th class="px-4 py-3">No Data</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultsBody" class="bg-[#0d1117]">
+                        <!-- Rows -->
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination Controls -->
+            <div id="paginationControls" class="hidden flex justify-between items-center mt-4">
+                <button onclick="changePage(-1)" id="btnPrev"
+                    class="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                    ← Previous
+                </button>
+                <span class="text-xs text-gray-400">Page <span id="pageIndicator"
+                        class="text-white font-mono">1</span></span>
+                <button onclick="changePage(1)" id="btnNext"
+                    class="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+                    Next →
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Python Export Modal -->
@@ -275,6 +310,9 @@ LIMIT 10</textarea>
 
                     // Update header
                     document.querySelector('#notesList').innerHTML = '<li>Executed via AI Chat</li>';
+
+                    // RENDER TABLE
+                    renderTable(data.rows, data.columns);
                 }
             } catch (e) {
                 alert("Execution Network Error.");
@@ -309,6 +347,68 @@ LIMIT 10</textarea>
             }
         }
 
+        // --- PREVIEW TABLE LOGIC ---
+        let allRows = [];
+        let allCols = [];
+        let currentPage = 1;
+        const PAGE_SIZE = 10;
+
+        function renderTable(rows, columns) {
+            // Keep max 50 rows total as requested
+            allRows = rows ? rows.slice(0, 50) : [];
+            allCols = columns || [];
+            currentPage = 1;
+
+            if (allRows.length > 0) {
+                document.getElementById('paginationControls').classList.remove('hidden');
+                renderCurrentPage();
+            } else {
+                document.getElementById('paginationControls').classList.add('hidden');
+                document.getElementById('resultsHead').innerHTML = '<tr><th class="px-4 py-3">No Data</th></tr>';
+                document.getElementById('resultsBody').innerHTML = '';
+            }
+        }
+
+        function renderCurrentPage() {
+            const body = document.getElementById('resultsBody');
+            const head = document.getElementById('resultsHead');
+
+            // Build Headers (Once)
+            let headerRow = '<tr>';
+            allCols.forEach(col => headerRow += `<th class="px-4 py-3 bg-gray-800 font-medium text-gray-300 min-w-[100px]">${col}</th>`);
+            headerRow += '</tr>';
+            head.innerHTML = headerRow;
+
+            // Slice Data
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const end = start + PAGE_SIZE;
+            const pageRows = allRows.slice(start, end);
+
+            // Build Body
+            body.innerHTML = '';
+            pageRows.forEach((row, i) => {
+                let tr = `<tr class="border-b border-gray-700 hover:bg-gray-800/50 transition-colors ${i % 2 === 0 ? 'bg-[#0d1117]' : 'bg-[#161b22]'}">`;
+                row.forEach(cell => tr += `<td class="px-4 py-3 whitespace-nowrap text-gray-400 font-mono text-xs">${cell}</td>`);
+                tr += '</tr>';
+                body.innerHTML += tr;
+            });
+
+            // Update Controls
+            const maxPage = Math.ceil(allRows.length / PAGE_SIZE) || 1;
+            document.getElementById('pageIndicator').textContent = `${currentPage} / ${maxPage}`;
+            document.getElementById('btnPrev').disabled = (currentPage === 1);
+            document.getElementById('btnNext').disabled = (currentPage === maxPage);
+        }
+
+        function changePage(delta) {
+            const maxPage = Math.ceil(allRows.length / PAGE_SIZE) || 1;
+            const newPage = currentPage + delta;
+            if (newPage >= 1 && newPage <= maxPage) {
+                currentPage = newPage;
+                renderCurrentPage();
+            }
+        }
+
         // --- EXISTING LOGIC ---
         async function executeManually(disableOptimizations) {
             const query = document.getElementById('queryInput').value;
@@ -324,18 +424,21 @@ LIMIT 10</textarea>
                 if (data.error) {
                     alert("Execution Error: " + data.error);
                 } else {
-                    // Update Output
+                    // Update Output (JSON)
                     const displayArea = document.getElementById('optimizedOutput');
-                    displayArea.textContent = JSON.stringify(data.result, null, 2);
+                    displayArea.textContent = JSON.stringify(data.rows, null, 2);
 
                     // Update Stats
                     const timeLabel = disableOptimizations ? 'origTime' : 'optTime';
                     document.getElementById(timeLabel).textContent = data.execution_time_ms + ' ms';
-                    document.getElementById('rowCount').textContent = data.result.length;
+                    document.getElementById('rowCount').textContent = data.rows.length;
 
                     // Update Note 
                     const mode = disableOptimizations ? "Raw (Unoptimized)" : "Optimized";
                     document.getElementById('notesList').innerHTML = `<li>Executed in <b>${mode}</b> mode.</li>`;
+
+                    // RENDER TABLE
+                    renderTable(data.rows, data.columns);
                 }
             } catch (e) {
                 console.error(e);

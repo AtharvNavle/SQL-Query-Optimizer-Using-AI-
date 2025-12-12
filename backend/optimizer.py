@@ -1,3 +1,4 @@
+
 import sqlglot
 from sqlglot import exp
 from sqlglot.optimizer import optimize as sqlglot_optimize

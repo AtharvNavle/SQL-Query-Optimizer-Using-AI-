@@ -57,39 +57,87 @@
         <!-- Main Layout -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <!-- Left: Input -->
-            <div class="glass rounded-xl p-6 space-y-4">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-xl font-semibold text-white">Query Editor</h2>
-                    <div class="space-x-2">
-                        <button onclick="optimizeQuery()"
-                            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors">
-                            Optimize
-                        </button>
-                        <button onclick="benchmarkQuery()"
-                            class="px-4 py-2 bg-secondary hover:bg-green-600 text-white rounded-lg font-medium transition-colors">
-                            Benchmark
-                        </button>
+            <div class="space-y-6">
+                <!-- AI Chat Section -->
+                <div class="glass rounded-xl p-6 border border-primary/30 shadow-[0_0_15px_rgba(79,70,229,0.1)]">
+                    <h2 class="text-xl font-semibold text-white mb-2 flex items-center gap-2">
+                        <span>✨ AI Assistant</span>
+                    </h2>
+                    <div class="space-y-3">
+                        <div class="flex gap-2">
+                            <input type="text" id="nlInput"
+                                class="flex-1 bg-dark border border-gray-700 rounded-lg px-4 py-2 text-white focus:border-primary outline-none"
+                                placeholder="E.g., Show me top 10 customers by spending..."
+                                onkeypress="if(event.key === 'Enter') generateSQL()">
+                            <button onclick="generateSQL()"
+                                class="px-4 py-2 bg-gradient-to-r from-primary to-purple-600 hovered:shadow-lg text-white rounded-lg font-medium transition-all">
+                                ✨ Ask
+                            </button>
+                        </div>
+
+                        <!-- AI Response Area -->
+                        <div id="aiResponse" class="hidden space-y-3 pt-3 border-t border-gray-700/50">
+                            <div class="bg-dark/50 p-3 rounded-lg border border-gray-700">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-xs text-gray-400 font-mono">GENERATED SQL</span>
+                                    <span class="text-xs text-green-400 font-mono" id="aiSafeBadge">✓ Safe</span>
+                                </div>
+                                <pre id="aiSql"
+                                    class="text-sm font-mono text-blue-300 overflow-x-auto whitespace-pre-wrap"></pre>
+                                <p id="aiExplanation"
+                                    class="text-xs text-gray-400 mt-2 italic border-l-2 border-gray-600 pl-2"></p>
+                            </div>
+                            <div class="flex gap-2 justify-end">
+                                <button onclick="loadToEditor()"
+                                    class="text-xs px-3 py-1.5 border border-gray-600 text-gray-300 rounded hover:bg-gray-800">
+                                    Edit in Editor
+                                </button>
+                                <button onclick="executeAISQL()"
+                                    class="text-xs px-3 py-1.5 bg-green-600 text-white rounded hover:bg-green-700 shadow-lg shadow-green-900/20">
+                                    ► Run Now
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <textarea id="queryInput"
-                    class="w-full h-[400px] p-4 rounded-lg border border-gray-700 focus:border-primary focus:ring-1 focus:ring-primary outline-none code-input text-sm"
-                    spellcheck="false" placeholder="Enter your SQL query here...">SELECT c.name, COUNT(o.id) as order_count, SUM(o.amount) as total_spent
+
+                <!-- Manual Editor -->
+                <div class="glass rounded-xl p-6 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-xl font-semibold text-white">Query Editor</h2>
+                        <div class="space-x-2">
+                            <button onclick="executeManually(true)"
+                                class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm font-medium transition-colors border border-gray-600">
+                                ► Raw
+                            </button>
+                            <button onclick="executeManually(false)"
+                                class="px-3 py-2 bg-green-700 hover:bg-green-600 text-white rounded-lg text-sm font-medium transition-colors shadow-lg shadow-green-900/20">
+                                ► Optimized
+                            </button>
+                            <button onclick="optimizeQuery()"
+                                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors">
+                                Optimize
+                            </button>
+                            <button onclick="benchmarkQuery()"
+                                class="px-4 py-2 bg-secondary hover:bg-green-600 text-white rounded-lg font-medium transition-colors">
+                                Benchmark
+                            </button>
+                        </div>
+                    </div>
+                    <textarea id="queryInput"
+                        class="w-full h-[300px] p-4 rounded-lg border border-gray-700 focus:border-primary focus:ring-1 focus:ring-primary outline-none code-input text-sm"
+                        spellcheck="false" placeholder="Enter your SQL query here...">SELECT c.name, COUNT(o.id) as order_count, SUM(o.amount) as total_spent
 FROM customers c
 JOIN orders o ON c.id = o.customer_id
 WHERE c.age > 20 AND o.amount > 100
 GROUP BY c.name
 ORDER BY total_spent DESC
 LIMIT 10</textarea>
-                <div class="flex justify-between mt-2 mb-2">
-                    <a href="/static/raw.html" class="text-xs text-red-500 hover:text-red-400 transition-colors">&larr;
-                        Switch to Raw Executor</a>
-                    <a href="/static/optimized.html"
-                        class="text-xs text-green-500 hover:text-green-400 transition-colors">Switch to Optimized
-                        Executor &rarr;</a>
-                </div>
-                <div class="text-xs text-gray-500">
-                    Tables available: customers (id, name, age), orders (id, customer_id, amount, order_date), lineitems
-                    (id, result_id, price, quantity)
+                    <div class="text-xs text-gray-500">
+                        Tables available: customers (id, name, age), orders (id, customer_id, amount, order_date),
+                        lineitems
+                        (id, result_id, price, quantity)
+                    </div>
                 </div>
             </div>
 
@@ -97,7 +145,9 @@ LIMIT 10</textarea>
             <div class="space-y-6">
                 <!-- Optimization Result -->
                 <div class="glass rounded-xl p-6 space-y-4">
-                    <h2 class="text-xl font-semibold text-white">Optimized Query</h2>
+                    <div class="flex justify-between items-baseline">
+                        <h2 class="text-xl font-semibold text-white">Optimized Query</h2>
+                    </div>
                     <div class="relative group">
                         <pre id="optimizedOutput"
                             class="w-full h-[200px] p-4 rounded-lg bg-[#0d1117] border border-gray-700 overflow-auto text-sm text-green-400">
@@ -137,6 +187,117 @@ LIMIT 10</textarea>
     <script>
         const API_URL = ''; // Relative path since served from same origin
 
+        // --- AI CHAT LOGIC ---
+        let currentAISQL = "";
+
+        async function generateSQL() {
+            const input = document.getElementById('nlInput').value.trim();
+            if (!input) return;
+
+            setLoading(true);
+            try {
+                const response = await fetch('/chat/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: input })
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    alert("AI Error: " + data.error);
+                } else {
+                    currentAISQL = data.sql;
+                    document.getElementById('aiSql').textContent = data.sql;
+                    document.getElementById('aiExplanation').textContent = data.explanation || "SQL Generated.";
+                    document.getElementById('aiResponse').classList.remove('hidden');
+                }
+            } catch (e) {
+                alert("Network Error during generation.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function loadToEditor() {
+            document.getElementById('queryInput').value = currentAISQL;
+            // Scroll to editor
+            document.getElementById('queryInput').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function executeAISQL() {
+            setLoading(true);
+            try {
+                const response = await fetch('/chat/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sql: currentAISQL })
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    alert("Execution Error: " + data.error);
+                } else {
+                    // Reuse the Benchmark result layout roughly, or create a simple table alert?
+                    // Better: Populate the "Performance Benchmark" area or a new modal.
+                    // For now, let's just log it and confirm row count.
+                    // Ideally, we want to SEE the data. 
+                    // Let's create a quick table viewer in the "Results" pane 
+                    // reusing the "Optimized Output" area since it's unused for chat.
+
+                    const displayArea = document.getElementById('optimizedOutput');
+                    displayArea.textContent = JSON.stringify(data.rows, null, 2);
+
+                    // Show stats
+                    document.getElementById('origTime').textContent = data.duration_ms + ' ms';
+                    document.getElementById('optTime').textContent = "---";
+                    document.getElementById('rowCount').textContent = data.rows.length;
+
+                    // Update header
+                    document.querySelector('#notesList').innerHTML = '<li>Executed via AI Chat</li>';
+                }
+            } catch (e) {
+                alert("Execution Network Error.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // --- EXISTING LOGIC ---
+        async function executeManually(disableOptimizations) {
+            const query = document.getElementById('queryInput').value;
+            setLoading(true);
+            try {
+                const response = await fetch('/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, disable_optimizations: disableOptimizations })
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    alert("Execution Error: " + data.error);
+                } else {
+                    // Update Output
+                    const displayArea = document.getElementById('optimizedOutput');
+                    displayArea.textContent = JSON.stringify(data.result, null, 2);
+
+                    // Update Stats
+                    const timeLabel = disableOptimizations ? 'origTime' : 'optTime';
+                    document.getElementById(timeLabel).textContent = data.execution_time_ms + ' ms';
+                    document.getElementById('rowCount').textContent = data.result.length;
+
+                    // Update Note 
+                    const mode = disableOptimizations ? "Raw (Unoptimized)" : "Optimized";
+                    document.getElementById('notesList').innerHTML = `<li>Executed in <b>${mode}</b> mode.</li>`;
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Execution Network Error.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
         async function optimizeQuery() {
             const query = document.getElementById('queryInput').value;
             setLoading(true);
@@ -148,6 +309,7 @@ LIMIT 10</textarea>
                 });
                 const data = await response.json();
                 document.getElementById('optimizedOutput').textContent = data.optimized_query;
+
 
                 const notesList = document.getElementById('notesList');
                 notesList.innerHTML = '';

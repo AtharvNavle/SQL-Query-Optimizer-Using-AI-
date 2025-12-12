@@ -18,10 +18,19 @@ Tables available:
 - orders (id, customer_id, amount, order_date)
 - lineitems (id, order_id, price, quantity)
 
-Examples:
 NL: "Show me the top 10 customers who bought expensive items last week."
 SQL: SELECT c.id, c.name, SUM(o.amount) AS total_spent FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.amount > :price_threshold AND o.order_date >= :start_date AND o.order_date < :end_date GROUP BY c.id, c.name ORDER BY total_spent DESC LIMIT 10;
 """
+
+PYTHON_SYSTEM_PROMPT = """You are an expert Python Developer. Convert the given SQL query into a complete, executable Python script using the 'duckdb' library.
+The script must:
+1. Import `duckdb`.
+2. Connect to the existing database using `con = duckdb.connect(database=':memory:')`.
+3. Re-create the view definitions (assume parquet files are in 'datalake/').
+4. Execute the user's SQL query and store it in a Pandas DataFrame.
+5. Print the head of the dataframe.
+
+Output ONLY code. No markdown preamble."""
 
 def generate_sql(user_prompt: str):
     """
@@ -96,3 +105,37 @@ def parse_response(text: str):
                 explanation = text
                 
     return sql, explanation
+
+def generate_python_code(sql_query: str):
+    """
+    Generates Python code to run the specific SQL query.
+    """
+    full_prompt = f"System: {PYTHON_SYSTEM_PROMPT}\nUser Request: Convert this SQL to Python:\n{sql_query}\nPython Code:"
+    
+    # Reuse the same requester logic
+    try:
+        response = requests.post(
+            OLLAMA_API_URL, 
+            json={
+                "model": MODEL_NAME,
+                "prompt": full_prompt,
+                "stream": False,
+                "options": {"temperature": 0.1}
+            },
+            timeout=30
+        )
+        if response.status_code == 200:
+            result = response.json()
+            raw_response = result.get("response", "")
+            # Cleanup code blocks
+            import re
+            code_match = re.search(r'```python\n(.*?)\n```', raw_response, re.DOTALL)
+            if code_match:
+                return code_match.group(1).strip()
+            return raw_response.strip()
+            
+    except Exception as e:
+         logger.warning(f"Ollama Python Gen Failed: {e}")
+         return None
+    
+    return None

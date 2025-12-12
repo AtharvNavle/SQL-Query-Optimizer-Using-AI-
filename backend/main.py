@@ -146,3 +146,10 @@ def chat_execute(request: ExecuteRequest):
         }
     except Exception as e:
          return {"error": str(e)}
+
+@app.post("/chat/convert_to_python")
+def convert_to_python(request: ExecuteRequest):
+    code = ai_service.generate_python_code(request.sql)
+    if code:
+        return {"python_code": code}
+    return {"error": "Failed to generate Python code."}

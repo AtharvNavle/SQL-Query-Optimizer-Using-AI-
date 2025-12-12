@@ -80,6 +80,13 @@ WHERE c.age > 20 AND o.amount > 100
 GROUP BY c.name
 ORDER BY total_spent DESC
 LIMIT 10</textarea>
+                <div class="flex justify-between mt-2 mb-2">
+                    <a href="/static/raw.html" class="text-xs text-red-500 hover:text-red-400 transition-colors">&larr;
+                        Switch to Raw Executor</a>
+                    <a href="/static/optimized.html"
+                        class="text-xs text-green-500 hover:text-green-400 transition-colors">Switch to Optimized
+                        Executor &rarr;</a>
+                </div>
                 <div class="text-xs text-gray-500">
                     Tables available: customers (id, name, age), orders (id, customer_id, amount, order_date), lineitems
                     (id, result_id, price, quantity)
@@ -171,9 +178,15 @@ LIMIT 10</textarea>
                 });
                 const data = await response.json();
 
-                document.getElementById('origTime').textContent = data.original_execution_time_ms + ' ms';
-                document.getElementById('optTime').textContent = data.optimized_execution_time_ms + ' ms';
-                document.getElementById('rowCount').textContent = data.rows_returned;
+                if (data.error) {
+                    document.getElementById('origTime').textContent = "Error";
+                    document.getElementById('optTime').textContent = "-";
+                    document.getElementById('rowCount').innerHTML = `<span class="text-red-500">${data.error}</span>`;
+                } else {
+                    document.getElementById('origTime').textContent = data.original_execution_time_ms + ' ms';
+                    document.getElementById('optTime').textContent = data.optimized_execution_time_ms + ' ms';
+                    document.getElementById('rowCount').textContent = data.rows_returned;
+                }
             } catch (error) {
                 console.error('Error:', error);
                 document.getElementById('origTime').textContent = "Error";

@@ -2,6 +2,7 @@ from pydantic import BaseModel
 
 class QueryRequest(BaseModel):
     query: str
+    disable_optimizations: bool = False
 
 class OptimizationResult(BaseModel):
     original_query: str
@@ -14,3 +15,4 @@ class BenchmarkResult(BaseModel):
     original_execution_time_ms: float
     optimized_execution_time_ms: float
     rows_returned: int
+    error: str | None = None

@@ -57,6 +57,22 @@ def generate_parquet_data():
     gen_con.close()
 
 
+def cancel_query():
+    global con
+    if con:
+        try:
+            con.interrupt()
+        except Exception as e:
+            print(f"Error interrupting: {e}")
+        finally:
+            # Force recycle connection to clean up state
+            try:
+                con.close()
+            except:
+                pass
+            con = None 
+            print("Connection reset after cancellation.")
+
 def benchmark(query: str) -> BenchmarkResult:
     global con
     if con is None:
@@ -74,41 +90,95 @@ def benchmark(query: str) -> BenchmarkResult:
     # Benchmark Original
     # We disable specific optimizations (Join Order and Filter Pushdown) to simulate specific "Standard" execution
     # enabling_optimizer is deprecated/removed in some versions.
-    start_time = time.time()
-    try:
-        # Disable join reordering and filter pushdown (crucial for performance)
-        con.execute("PRAGMA disabled_optimizers='join_order,filter_pushdown'")
-        con.execute(query).fetchall()
-    except Exception as e:
-         con.execute("PRAGMA disabled_optimizers=''") # Re-enable all
-         return BenchmarkResult(
-            original_query=query,
-            optimized_query=optimized_query,
-            original_execution_time_ms=-1,
-            optimized_execution_time_ms=-1,
-            rows_returned=0
-        )
-    end_time = time.time()
-    con.execute("PRAGMA disabled_optimizers=''") # Re-enable all
-    orig_time_ms = (end_time - start_time) * 1000
+    # Define a helper to run query with timeout
+    import threading
     
-    # Benchmark Optimized
+    def run_with_timeout(conn, sql, results_container):
+        try:
+            results_container['result'] = conn.execute(sql).fetchall()
+        except Exception as e:
+            results_container['error'] = e
+
+    # --- BENCHMARK ORIGINAL ---
+    try:
+        # Disable filter pushdown
+        con.execute("PRAGMA disabled_optimizers='filter_pushdown'")
+        # Single thread + 3GB limit
+        con.execute("PRAGMA threads=1")
+        con.execute("PRAGMA memory_limit='3GB'")
+        
+        # Use a container to store result from thread
+        res_container = {}
+        
+        # Start query in a separate thread (simulated) 
+        # Note: DuckDB python client is not fully thread-safe for the SAME connection object concurrency.
+        # But here we are just blocking on main thread. We use a Timer to call interrupt() FROM ANOTHER THREAD.
+        
+        query_thread = threading.Thread(target=run_with_timeout, args=(con, query, res_container))
+        
+        # Timer to interrupt
+        def trigger_interrupt():
+            print("BENCHMARK TIMEOUT: Interrupting Original Query...")
+            con.interrupt()
+            
+        timer = threading.Timer(30.0, trigger_interrupt) # 30 Second strict timeout
+        
+        start_time = time.time()
+        timer.start()
+        query_thread.start()
+        query_thread.join() # Wait for completion or interrupt
+        timer.cancel() # Cancel timer if finished early
+        
+        end_time = time.time()
+        
+        if 'error' in res_container:
+            raise res_container['error']
+            
+        orig_time_ms = (end_time - start_time) * 1000
+    
+    except Exception as e:
+         print(f"BENCHMARK ERROR (Original): {e}") 
+         orig_time_ms = 999999 # Use symbolic "Infinite" time
+         
+    # CLEANUP (Always run this)
+    try:
+        con.execute("PRAGMA disabled_optimizers=''") 
+        con.execute("PRAGMA memory_limit='-1'") 
+        con.execute("PRAGMA threads=4") 
+    except:
+        pass # If connection is dead from interrupt, ignore
+
+    # --- BENCHMARK OPTIMIZED ---
+    # We might need to reset connection if it was interrupted
+    try:
+        con.execute("SELECT 1")
+    except:
+        print("Connection died during benchmark. Reconnecting for Optimized run...")
+        con = None
+        initialize_db()
+
     start_time = time.time()
     try:
         res = con.execute(optimized_query).fetchall()
         rows = len(res)
-    except Exception as e:
-        # Fallback if optimized query is invalid
-        rows = 0
-        opt_time_ms = -1
-    else:
         end_time = time.time()
         opt_time_ms = (end_time - start_time) * 1000
-        
+    except Exception as e:
+        rows = 0
+        opt_time_ms = -1
+        print(f"BENCHMARK ERROR (Optimized): {e}")
+
+    # Format Message if timeout
+    effective_orig_ms = orig_time_ms
+    error_msg = None
+    if orig_time_ms >= 999999:
+        error_msg = "Original Query Timed Out (>30s)"
+
     return BenchmarkResult(
         original_query=query,
         optimized_query=optimized_query,
-        original_execution_time_ms=round(orig_time_ms, 2),
+        original_execution_time_ms=round(effective_orig_ms, 2),
         optimized_execution_time_ms=round(opt_time_ms, 2),
-        rows_returned=rows
+        rows_returned=rows,
+        error=error_msg
     )

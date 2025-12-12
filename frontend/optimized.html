@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Optimized Query Executor - Data Lake Optimizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: { primary: '#10B981', secondary: '#3B82F6', dark: '#111827', surface: '#1F2937' } // Green/Blue theme
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            color: #e5e7eb;
+        }
+
+        .glass {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-input {
+            font-family: 'Monaco', 'Menlo', monospace;
+            background: #0d1117;
+            color: #e5e7eb;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-8">
+    <div class="max-w-7xl mx-auto space-y-8">
+        <!-- Header -->
+        <header class="flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-primary">Optimized Executor</h1>
+                <p class="text-gray-400">Intelligently optimizes your query BEFORE execution.</p>
+            </div>
+            <a href="/"
+                class="px-4 py-2 border border-gray-500 text-gray-400 rounded-lg hover:border-white hover:text-white transition-colors">
+                &larr; Back to Dashboard
+            </a>
+        </header>
+
+        <!-- Main Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left: Input -->
+            <div class="lg:col-span-2 glass rounded-xl p-6 space-y-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-xl font-semibold text-white">Query Input</h2>
+                    <button onclick="executeOptimized()"
+                        class="px-6 py-2 bg-primary hover:bg-green-600 text-white rounded-lg font-bold transition-colors shadow-lg shadow-green-500/30">
+                        OPTIMIZE & EXECUTE
+                    </button>
+                </div>
+                <textarea id="queryInput"
+                    class="w-full h-[400px] p-4 rounded-lg border border-gray-700 focus:border-primary focus:ring-1 focus:ring-primary outline-none code-input text-sm"
+                    spellcheck="false" placeholder="Enter your SQL query...">SELECT c.name, COUNT(o.id) as order_count 
+FROM customers c 
+JOIN orders o ON c.id = o.customer_id 
+GROUP BY c.name 
+LIMIT 10</textarea>
+            </div>
+
+            <!-- Right: Results -->
+            <div class="glass rounded-xl p-6 space-y-6 h-fit">
+
+                <!-- Optimization Step -->
+                <div>
+                    <h2 class="text-lg font-semibold text-white mb-2">Optimization Magic</h2>
+                    <div class="bg-[#0d1117] p-3 rounded-lg border border-gray-700 text-xs text-green-400 font-mono overflow-auto max-h-[150px]"
+                        id="optimizedQueryDisplay">
+                        // Optimized query will appear here...
+                    </div>
+                </div>
+
+                <!-- Execution Step -->
+                <div>
+                    <h2 class="text-xl font-semibold text-white mb-2">Metrics</h2>
+                    <div
+                        class="bg-[#0d1117] p-4 rounded-lg border border-gray-700 text-center border-b-4 border-b-primary">
+                        <div class="text-sm text-gray-400 mb-1">Time Taken</div>
+                        <div id="execTime" class="text-4xl font-bold text-white">---</div>
+                        <div class="text-xs text-gray-500 mt-1">milliseconds</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-lg font-semibold text-white mb-2">Results</h2>
+                    <div id="resultsContainer"
+                        class="w-full overflow-auto max-h-[400px] text-sm text-gray-300 bg-[#0d1117] p-2 rounded border border-gray-700">
+                        <div class="text-center text-gray-500 italic p-4">Ready to run.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script>
+        async function executeOptimized() {
+            const query = document.getElementById('queryInput').value;
+            setLoading(true);
+            document.getElementById('optimizedQueryDisplay').textContent = "Optimizing...";
+
+            try {
+                // Step 1: Optimize
+                const optResponse = await fetch('/optimize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query })
+                });
+                const optData = await optResponse.json();
+
+                if (optData.error) throw new Error(optData.error);
+
+                const optimizedQuery = optData.optimized_query;
+                document.getElementById('optimizedQueryDisplay').textContent = optimizedQuery;
+
+                // Step 2: Execute
+                const execResponse = await fetch('/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: optimizedQuery, disable_optimizations: false }) // false is default
+                });
+                const execData = await execResponse.json();
+
+                if (execData.error) {
+                    throw new Error(execData.error);
+                } else {
+                    document.getElementById('execTime').textContent = execData.execution_time_ms;
+                    renderTable(execData.result);
+                }
+            } catch (error) {
+                console.error(error);
+                document.getElementById('execTime').textContent = "Error";
+                document.getElementById('resultsContainer').innerHTML = `<div class="text-red-400 p-2">${error}</div>`;
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function renderTable(rows) {
+            if (!rows || rows.length === 0) {
+                document.getElementById('resultsContainer').innerHTML = '<div class="text-center p-4">No rows returned.</div>';
+                return;
+            }
+            let html = '<table class="w-full text-left border-collapse"><tbody>';
+            rows.forEach((row, i) => {
+                html += `<tr class="${i % 2 === 0 ? 'bg-gray-800' : 'bg-transparent'}">`;
+                row.forEach(cell => {
+                    html += `<td class="p-2 border-b border-gray-700">${cell}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            document.getElementById('resultsContainer').innerHTML = html;
+        }
+
+        function setLoading(isLoading) {
+            const btn = document.querySelector('button');
+            btn.disabled = isLoading;
+            btn.textContent = isLoading ? 'PROCESSING...' : 'OPTIMIZE & EXECUTE';
+            document.body.style.cursor = isLoading ? 'wait' : 'default';
+        }
+    </script>
+</body>
+
+</html>

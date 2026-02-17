@@ -10,7 +10,6 @@ def validate_sql(sql: str) -> bool:
     Returns: (is_safe, error_message)
     """
     try:
-        # SQLGlot can parse multiple statements; we only allow ONE statement usually.
         parsed_list = sqlglot.parse(sql)
         if len(parsed_list) != 1:
             return False, "Only single SQL statements are allowed."
@@ -22,12 +21,8 @@ def validate_sql(sql: str) -> bool:
         if parsed.find(exp.Schema): # Basic check for DDL
              return False, "DDL statements (Schema modification) are not allowed."
 
-        # Check top-level type
         if not isinstance(parsed, exp.Select) and not isinstance(parsed, exp.Union):
-             # Maybe it's a CTE? (With)
              if not parsed.find(exp.With) and not isinstance(parsed, exp.Select):
-                 # Strict whitelist check on root might be too aggressive if wrapped?
-                 # Let's check for explicitly Forbidden nodes anywhere
                  pass
 
         # Deep search for forbidden nodes

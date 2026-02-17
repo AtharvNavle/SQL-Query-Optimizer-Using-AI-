@@ -47,7 +47,7 @@ def generate_sql(user_prompt: str):
                 "model": MODEL_NAME,
                 "prompt": full_prompt,
                 "stream": False,
-                "options": {"temperature": 0.1} # Low temp for deterministic SQL
+                "options": {"temperature": 0.1}
             },
             timeout=30
         )

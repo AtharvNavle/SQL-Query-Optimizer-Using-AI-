@@ -14,25 +14,21 @@ con = None
 
 def initialize_db():
     global con
-    # We use an in-memory database that simply READS the external parquet files
     con = duckdb.connect(database=':memory:')
     
-    # Check if data exists
     if not os.path.exists('datalake/customers/part-0.parquet'):
         print("Generating Data Lake (Parquet Files)... this will take time...")
         generate_parquet_data()
     else:
         print("Data Lake found. Linking views...")
         
-    # Create Views to simulate tables
     con.execute("CREATE VIEW customers AS SELECT * FROM 'datalake/customers/*.parquet'")
     con.execute("CREATE VIEW orders AS SELECT * FROM 'datalake/orders/*.parquet'")
     con.execute("CREATE VIEW lineitems AS SELECT * FROM 'datalake/lineitems/*.parquet'")
     print("Data Lake Initialized. Ready to query.")
 
 def generate_parquet_data():
-    # Helper to generate data and write to parquet
-    # We use a temporary connection for generation
+
     gen_con = duckdb.connect()
     
     print("  Generating Customers (5M rows, 50 partitions)...")
@@ -83,14 +79,9 @@ def benchmark(query: str) -> BenchmarkResult:
     opt_res = optimize(query)
     optimized_query = opt_res.optimized_query
     
-    # Benchmark Original
+
     # We disable DuckDB's internal optimizer to show the "Raw" performance
-    # This simulates what happens if you run a bad query on a dumb engine,
-    # or effectively demonstrates the value of "Optimization" in general.
-    # Benchmark Original
-    # We disable specific optimizations (Join Order and Filter Pushdown) to simulate specific "Standard" execution
-    # enabling_optimizer is deprecated/removed in some versions.
-    # Define a helper to run query with timeout
+
     import threading
     
     def run_with_timeout(conn, sql, results_container):
@@ -101,33 +92,25 @@ def benchmark(query: str) -> BenchmarkResult:
 
     # --- BENCHMARK ORIGINAL ---
     try:
-        # Disable filter pushdown
         con.execute("PRAGMA disabled_optimizers='filter_pushdown'")
-        # Single thread + 3GB limit
         con.execute("PRAGMA threads=1")
         con.execute("PRAGMA memory_limit='3GB'")
         
-        # Use a container to store result from thread
         res_container = {}
-        
-        # Start query in a separate thread (simulated) 
-        # Note: DuckDB python client is not fully thread-safe for the SAME connection object concurrency.
-        # But here we are just blocking on main thread. We use a Timer to call interrupt() FROM ANOTHER THREAD.
         
         query_thread = threading.Thread(target=run_with_timeout, args=(con, query, res_container))
         
-        # Timer to interrupt
         def trigger_interrupt():
             print("BENCHMARK TIMEOUT: Interrupting Original Query...")
             con.interrupt()
             
-        timer = threading.Timer(30.0, trigger_interrupt) # 30 Second strict timeout
+        timer = threading.Timer(30.0, trigger_interrupt) 
         
         start_time = time.time()
         timer.start()
         query_thread.start()
-        query_thread.join() # Wait for completion or interrupt
-        timer.cancel() # Cancel timer if finished early
+        query_thread.join()
+        timer.cancel()
         
         end_time = time.time()
         
@@ -138,15 +121,15 @@ def benchmark(query: str) -> BenchmarkResult:
     
     except Exception as e:
          print(f"BENCHMARK ERROR (Original): {e}") 
-         orig_time_ms = 999999 # Use symbolic "Infinite" time
+         orig_time_ms = 999999
          
-    # CLEANUP (Always run this)
+
     try:
         con.execute("PRAGMA disabled_optimizers=''") 
         con.execute("PRAGMA memory_limit='-1'") 
         con.execute("PRAGMA threads=4") 
     except:
-        pass # If connection is dead from interrupt, ignore
+        pass 
 
     # --- BENCHMARK OPTIMIZED ---
     # We might need to reset connection if it was interrupted

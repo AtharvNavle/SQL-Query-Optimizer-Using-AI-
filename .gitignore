@@ -1,7 +1,21 @@
-datalake/
-datalake.db
+# Python
 __pycache__/
 *.pyc
-node_modules/
-.env
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.env/
+
+# OS files
 .DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Data / outputs
+datalake/
+logs/
